@@ -2,6 +2,7 @@
 // Les visiteurs lisent ce fichier : ils n'attendent jamais les sources.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { SITE_URL } from "../src/lib/site";
+import { encoreValide } from "../src/lib/fraicheur";
 import { estRecent, fetchSkiinfo } from "../src/lib/skiinfo";
 import { stations } from "../src/lib/stations";
 import type { StationsData } from "../src/lib/types";
@@ -9,18 +10,6 @@ import { fetchWeather } from "../src/lib/weather";
 
 const DOSSIER = "public/data";
 const FICHIER = `${DOSSIER}/stations.json`;
-const HEURES_VALIDES = 6;
-
-function jourParis(date: Date): string {
-    return date.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
-}
-
-// Données du même jour et de moins de 6 heures : inutile de tout redemander
-function encoreValide(donnees: StationsData): boolean {
-    const date = new Date(donnees.generatedAt);
-    const ageHeures = (Date.now() - date.getTime()) / 3600000;
-    return ageHeures < HEURES_VALIDES && jourParis(date) === jourParis(new Date());
-}
 
 // Vrai si chaque station a sa météo
 function estComplet(donnees: StationsData | null): boolean {
@@ -55,7 +44,7 @@ async function collecter() {
     if (process.argv.includes("--si-absent") && estComplet(locales)) return;
 
     const precedentes = locales ?? (await lireDonneesEnLigne());
-    if (precedentes && estComplet(precedentes) && encoreValide(precedentes) && !process.argv.includes("--forcer")) {
+    if (precedentes && estComplet(precedentes) && encoreValide(precedentes.generatedAt) && !process.argv.includes("--forcer")) {
         console.log(`[collecte] Données du ${precedentes.generatedAt} réutilisées`);
         enregistrer(precedentes);
         return;

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { hasSnowReport } from "../src/lib/scoring";
+import { encoreValide } from "../src/lib/fraicheur";
 import { convertir, estRecent, lirePageRegion } from "../src/lib/skiinfo";
 import { stations } from "../src/lib/stations";
 
@@ -73,4 +74,15 @@ test("chaque station est unique et bien placée", () => {
         assert.ok(s.lat > 42 && s.lat < 49 && s.lon > -1 && s.lon < 8, s.name);
         assert.ok(s.altitudeMin < s.altitudeMax, s.name);
     }
+});
+
+test("la collecte de 10h a lieu même si celle de nuit est passée tard", () => {
+    const nuit = "2026-12-30T04:00:00Z";
+    assert.equal(encoreValide(nuit, new Date("2026-12-30T05:00:00Z")), true);
+    assert.equal(encoreValide(nuit, new Date("2026-12-30T09:00:00Z")), false);
+});
+
+test("un nouveau jour impose une nouvelle collecte", () => {
+    // 23h30 puis 0h30 à Paris
+    assert.equal(encoreValide("2026-12-30T22:30:00Z", new Date("2026-12-30T23:30:00Z")), false);
 });

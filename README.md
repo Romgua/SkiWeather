@@ -1,6 +1,6 @@
 # OùSkier
 
-Application web de classement et de prévisions des stations de ski françaises. Agrège les données météo, l'enneigement et l'état des remontées mécaniques pour produire un score global (0–100) par station, mis à jour chaque nuit.
+Application web de classement et de prévisions des stations de ski françaises. Agrège les données météo, l'enneigement et l'état des remontées mécaniques pour produire un score global (0–100) par station, mis à jour chaque nuit et vers 10h.
 
 ## Fonctionnalités
 
@@ -59,12 +59,13 @@ src/
 │   ├── page.tsx                    # Classement
 │   ├── comparer/page.tsx           # Comparaison de stations
 │   ├── station/[slug]/page.tsx     # Détail d'une station
-│   ├── api/revalidate/route.ts     # Cron de nuit
+│   ├── api/revalidate/route.ts     # Appelé par les deux crons
 │   ├── sitemap.ts
 │   └── robots.ts
 ├── components/                     # Éléments d'affichage
 └── lib/
     ├── data-service.ts             # Lit les données et calcule les scores
+    ├── fraicheur.ts                # Dit si les données sont encore valables
     ├── skiinfo.ts                  # Lecture de skiinfo.fr
     ├── weather.ts                  # Client Open-Meteo
     ├── scoring.ts                  # Calcul du score
@@ -73,9 +74,14 @@ src/
     └── types.ts
 ```
 
-## Mise à jour de nuit
+## Mises à jour automatiques
 
-1. Entre 3h et 4h UTC (4h à 5h en hiver à Paris, 5h à 6h en été), le cron Vercel appelle `/api/revalidate`.
+Deux crons Vercel, une heure plus tard en été :
+
+- **Entre 4h et 5h** : météo et neige du jour.
+- **Entre 10h et 11h** : remontées ouvertes, car beaucoup de compteurs sont à zéro la nuit.
+
+1. Le cron appelle `/api/revalidate`.
 2. Cette route appelle le Deploy Hook, qui lance une nouvelle construction du site.
 3. `npm run build` collecte les données, puis génère toutes les pages.
 4. Le nouveau site remplace l'ancien quand tout est prêt : les visiteurs n'attendent jamais.

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 const HEURES_MAX = 36;
 
-// Prévient le visiteur si la mise à jour de nuit n'a pas eu lieu
+// Prévient le visiteur si les mises à jour n'ont pas eu lieu
 export function StaleDataNotice({ generatedAt }: { generatedAt: string }) {
     const [ancien, setAncien] = useState(false);
 
@@ -16,7 +16,7 @@ export function StaleDataNotice({ generatedAt }: { generatedAt: string }) {
     if (!ancien) return null;
     return (
         <p role="status" className="mt-3 inline-block rounded-xl bg-amber-100 px-3 py-2 text-sm text-amber-900">
-            La dernière mise à jour de nuit a échoué : ces prévisions ne sont plus à jour.
+            La dernière mise à jour a échoué : ces prévisions ne sont plus à jour.
         </p>
     );
 }
