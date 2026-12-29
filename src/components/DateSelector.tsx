@@ -1,36 +1,25 @@
 "use client";
 
-import { useMemo } from "react";
-
 interface DateSelectorProps {
     selectedDay: number;
     onSelectDay: (day: number) => void;
-    availableDays: number;
+    dates: string[];
 }
 
 const SHORT_DAYS = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
 const SHORT_MONTHS = ["jan", "fév", "mar", "avr", "mai", "jun", "jul", "aoû", "sep", "oct", "nov", "déc"];
 
-export function DateSelector({ selectedDay, onSelectDay, availableDays }: DateSelectorProps) {
-    const today = useMemo(() => {
-        const d = new Date();
-        d.setHours(0, 0, 0, 0);
-        return d;
-    }, []);
-
-    const days = useMemo(() =>
-        Array.from({ length: Math.min(availableDays, 7) }, (_, i) => {
-            const d = new Date(today);
-            d.setDate(today.getDate() + i);
-            return {
-                index: i,
-                label: i === 0 ? "Auj." : i === 1 ? "Dem." : SHORT_DAYS[d.getDay()],
-                dayNum: d.getDate(),
-                month: SHORT_MONTHS[d.getMonth()],
-                isWeekend: d.getDay() === 0 || d.getDay() === 6,
-            };
-        }),
-    [today, availableDays]);
+export function DateSelector({ selectedDay, onSelectDay, dates }: DateSelectorProps) {
+    const days = dates.map((date, i) => {
+        const d = new Date(date + "T12:00:00");
+        return {
+            index: i,
+            label: i === 0 ? "Auj." : i === 1 ? "Dem." : SHORT_DAYS[d.getDay()],
+            dayNum: d.getDate(),
+            month: SHORT_MONTHS[d.getMonth()],
+            isWeekend: d.getDay() === 0 || d.getDay() === 6,
+        };
+    });
 
     return (
         <div className="card p-4">
@@ -43,6 +32,7 @@ export function DateSelector({ selectedDay, onSelectDay, availableDays }: DateSe
                     return (
                         <button
                             key={index}
+                            aria-pressed={isSelected}
                             onClick={() => onSelectDay(index)}
                             className={`flex flex-col items-center gap-0.5 rounded-xl py-2.5 px-1 transition-all ${
                                 isSelected

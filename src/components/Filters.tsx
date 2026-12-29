@@ -8,10 +8,12 @@ interface FiltersProps {
 }
 
 export interface FilterState {
+    search: string;
     massif: string | null;
     minAltitude: number | null;
-    minScore: number | null;
 }
+
+const NO_FILTER: FilterState = { search: "", massif: null, minAltitude: null };
 
 const altitudeOptions = [
     { label: "Toutes altitudes", value: null },
@@ -46,15 +48,11 @@ function Select({
 }
 
 export function Filters({ massifs, onFilterChange }: FiltersProps) {
-    const [activeFilters, setActiveFilters] = useState<FilterState>({
-        massif: null,
-        minAltitude: null,
-        minScore: null,
-    });
+    const [activeFilters, setActiveFilters] = useState<FilterState>(NO_FILTER);
 
     const updateFilter = useCallback(
         (key: keyof FilterState, raw: string) => {
-            const value = raw === "" ? null : isNaN(Number(raw)) ? raw : Number(raw);
+            const value = key === "search" ? raw : raw === "" ? null : key === "minAltitude" ? Number(raw) : raw;
             const newFilters = { ...activeFilters, [key]: value };
             setActiveFilters(newFilters);
             onFilterChange(newFilters);
@@ -62,11 +60,22 @@ export function Filters({ massifs, onFilterChange }: FiltersProps) {
         [activeFilters, onFilterChange]
     );
 
-    const hasActiveFilters = Object.values(activeFilters).some((v) => v !== null);
+    const hasActiveFilters = Object.values(activeFilters).some((v) => v !== null && v !== "");
 
     return (
         <div className="card p-4">
             <div className="flex flex-wrap items-end gap-4">
+                <div className="flex w-full flex-col gap-1 sm:w-64">
+                    <label htmlFor="recherche" className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Station</label>
+                    <input
+                        id="recherche"
+                        type="search"
+                        value={activeFilters.search}
+                        onChange={(e) => updateFilter("search", e.target.value)}
+                        placeholder="Rechercher une station"
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-base sm:text-sm text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
+                    />
+                </div>
                 <Select
                     label="Massif"
                     value={activeFilters.massif ?? ""}
@@ -93,9 +102,8 @@ export function Filters({ massifs, onFilterChange }: FiltersProps) {
                 {hasActiveFilters && (
                     <button
                         onClick={() => {
-                            const reset: FilterState = { massif: null, minAltitude: null, minScore: null };
-                            setActiveFilters(reset);
-                            onFilterChange(reset);
+                            setActiveFilters(NO_FILTER);
+                            onFilterChange(NO_FILTER);
                         }}
                         className="self-end rounded-xl px-4 py-2 text-sm font-medium text-red-500 bg-red-50 hover:bg-red-100 border border-red-100 transition-all"
                     >

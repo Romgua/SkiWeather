@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import type { ScoredStation } from "@/lib/types";
+import type { StationSummary } from "@/lib/types";
 
 interface CompareBarProps {
-    selected: ScoredStation[];
+    selected: StationSummary[];
     onRemove: (slug: string) => void;
     onClear: () => void;
 }
@@ -17,7 +17,7 @@ export function CompareBar({ selected, onRemove, onClear }: CompareBarProps) {
     const canCompare = selected.length >= 2;
 
     function handleCompare() {
-        const slugs = selected.map((s) => s.station.slug).join(",");
+        const slugs = selected.map((s) => s.slug).join(",");
         router.push(`/comparer?s=${slugs}`);
     }
 
@@ -27,12 +27,12 @@ export function CompareBar({ selected, onRemove, onClear }: CompareBarProps) {
                 {/* Stations sélectionnées */}
                 <div className="flex flex-1 flex-wrap gap-2 min-w-0">
                     {selected.map((s) => (
-                        <div key={s.station.slug} className="flex items-center gap-1.5 bg-white/10 rounded-xl px-3 py-1.5">
-                            <span className="text-sm font-medium truncate max-w-[120px]">{s.station.name}</span>
+                        <div key={s.slug} className="flex items-center gap-1.5 bg-white/10 rounded-xl px-3 py-1.5">
+                            <span className="text-sm font-medium truncate max-w-[120px]">{s.name}</span>
                             <button
-                                onClick={() => onRemove(s.station.slug)}
+                                onClick={() => onRemove(s.slug)}
                                 className="text-white/50 hover:text-white transition-colors ml-1"
-                                aria-label={`Retirer ${s.station.name}`}
+                                aria-label={`Retirer ${s.name}`}
                             >
                                 <svg className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
                                     <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />

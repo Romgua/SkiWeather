@@ -1,15 +1,14 @@
-import { Suspense } from "react";
-import { getScoredStations } from "@/lib/data-service";
+import { generatedAt, getScoredStations } from "@/lib/data-service";
+import { toSummary } from "@/lib/station-summary";
+import { StaleDataNotice } from "@/components/StaleDataNotice";
 import { StationList } from "@/components/StationList";
 
-export const revalidate = 86400;
+export default function HomePage() {
+    const stations = getScoredStations();
 
-export default async function HomePage() {
-    const stations = await getScoredStations();
-
-    const now = new Date();
-    const updateTime = now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
-    const updateDate = now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" });
+    const updated = new Date(generatedAt);
+    const updateTime = updated.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
+    const updateDate = updated.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" });
 
     const totalSnowStations = stations.filter(
         (s) => s.weather.daily.slice(0, 3).reduce((sum, d) => sum + d.snowfallCm, 0) > 5
@@ -28,9 +27,10 @@ export default async function HomePage() {
                                 Où skier en France ?
                             </h1>
                             <p className="text-blue-200 text-sm sm:text-base max-w-2xl">
-                                Classement en temps réel de {stations.length} stations selon la neige, la météo et le vent.
+                                Classement de {stations.length} stations selon la neige, la météo et le vent.
                                 Mis à jour le {updateDate} à {updateTime}.
                             </p>
+                            <StaleDataNotice generatedAt={generatedAt} />
                         </div>
 
                         {/* Chips stats */}
@@ -63,9 +63,7 @@ export default async function HomePage() {
 
             {/* Contenu */}
             <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-                <Suspense fallback={null}>
-                    <StationList stations={stations} />
-                </Suspense>
+                <StationList stations={stations.map(toSummary)} dates={stations[0].weather.daily.map((d) => d.date)} />
             </div>
         </div>
     );

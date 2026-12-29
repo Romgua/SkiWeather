@@ -2,16 +2,17 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
-import type { ScoredStation } from "@/lib/types";
+import type { StationSummary } from "@/lib/types";
 import { getWeatherDescription } from "@/lib/weather-codes";
 
 interface RecommendationBannerProps {
-    stations: ScoredStation[];
+    stations: StationSummary[];
+    dates: string[];
     selectedDay: number;
 }
 
-function getDayLabel(dayIndex: number, stations: ScoredStation[]): string {
-    const date = stations[0]?.weather.daily[dayIndex]?.date;
+function getDayLabel(dayIndex: number, dates: string[]): string {
+    const date = dates[dayIndex];
     if (!date) return "ce jour";
     const d = new Date(date + "T12:00:00");
     if (dayIndex === 0) return "aujourd'hui";
@@ -19,12 +20,12 @@ function getDayLabel(dayIndex: number, stations: ScoredStation[]): string {
     return d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 }
 
-function getAccroche(top: ScoredStation, dayIndex: number): string {
-    const daily = top.weather.daily[dayIndex];
+function getAccroche(top: StationSummary, dayIndex: number): string {
+    const daily = top.days[dayIndex];
     if (!daily) return "bonnes conditions globales";
-    const snow = daily.snowfallCm ?? 0;
-    const wind = daily.windSpeedMaxKmh ?? 0;
-    const wCode = daily.weatherCode ?? 0;
+    const snow = daily.snowfallCm;
+    const wind = daily.wind;
+    const wCode = daily.weatherCode;
     const desc = getWeatherDescription(wCode);
 
     if (snow >= 15) return `${Math.round(snow)} cm de neige fraîche attendus`;
@@ -47,22 +48,19 @@ function getScoreBg(score: number): string {
     return "bg-red-50 border-red-200";
 }
 
-export function RecommendationBanner({ stations, selectedDay }: RecommendationBannerProps) {
+export function RecommendationBanner({ stations, dates, selectedDay }: RecommendationBannerProps) {
     const top3 = useMemo(() => {
         return [...stations]
-            .sort((a, b) => {
-                const sa = a.dailyScores[selectedDay]?.score ?? a.score.total;
-                const sb = b.dailyScores[selectedDay]?.score ?? b.score.total;
-                return sb - sa;
-            })
+            .filter((s) => !s.closed)
+            .sort((a, b) => b.days[selectedDay].score - a.days[selectedDay].score)
             .slice(0, 3);
     }, [stations, selectedDay]);
 
     if (top3.length === 0) return null;
 
     const top = top3[0];
-    const topScore = top.dailyScores[selectedDay]?.score ?? top.score.total;
-    const dayLabel = getDayLabel(selectedDay, stations);
+    const topScore = top.days[selectedDay].score;
+    const dayLabel = getDayLabel(selectedDay, dates);
     const accroche = getAccroche(top, selectedDay);
 
     return (
@@ -80,8 +78,8 @@ export function RecommendationBanner({ stations, selectedDay }: RecommendationBa
                     </p>
                     <p className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
                         Direction{" "}
-                        <Link href={`/station/${top.station.slug}`} className="text-blue-700 hover:underline">
-                            {top.station.name}
+                        <Link href={`/station/${top.slug}`} className="text-blue-700 hover:underline">
+                            {top.name}
                         </Link>
                         {" "}
                         <span className={`font-bold ${getScoreColor(topScore)}`}>({topScore}/100)</span>
@@ -93,14 +91,14 @@ export function RecommendationBanner({ stations, selectedDay }: RecommendationBa
                 {/* Top 3 */}
                 <div className="flex gap-2 shrink-0">
                     {top3.map((s, i) => {
-                        const sc = s.dailyScores[selectedDay]?.score ?? s.score.total;
+                        const sc = s.days[selectedDay].score;
                         return (
-                            <Link key={s.station.id} href={`/station/${s.station.slug}`}>
+                            <Link key={s.slug} href={`/station/${s.slug}`}>
                                 <div className="flex flex-col items-center gap-1 rounded-xl bg-white/80 px-3 py-2 shadow-sm hover:bg-white transition-colors">
                                     <span className="text-xs font-bold text-slate-400">#{i + 1}</span>
                                     <span className={`text-base font-bold font-mono ${getScoreColor(sc)}`}>{sc}</span>
                                     <span className="text-[10px] text-slate-500 text-center leading-tight max-w-[60px] truncate">
-                                        {s.station.name}
+                                        {s.name}
                                     </span>
                                 </div>
                             </Link>

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useMemo, useCallback } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import type { ScoredStation } from "@/lib/types";
+import type { StationSummary } from "@/lib/types";
+import { useSelectedDay } from "@/lib/use-selected-day";
 import { StationCard } from "./StationCard";
 import { Filters, type FilterState } from "./Filters";
 import { DateSelector } from "./DateSelector";
@@ -10,46 +10,44 @@ import { RecommendationBanner } from "./RecommendationBanner";
 import { CompareBar } from "./CompareBar";
 
 interface StationListProps {
-    stations: ScoredStation[];
+    stations: StationSummary[];
+    dates: string[];
 }
 
-export function StationList({ stations }: StationListProps) {
-    const router = useRouter();
-    const searchParams = useSearchParams();
-    const initialDay = Math.min(
-        Math.max(0, parseInt(searchParams.get("day") ?? "0", 10) || 0),
-        (stations[0]?.weather.daily.length ?? 7) - 1
-    );
-    const [selectedDay, setSelectedDay] = useState(initialDay);
+// Ignore les accents, les tirets et les majuscules
+function simplifier(texte: string): string {
+    return texte.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+export function StationList({ stations, dates }: StationListProps) {
+    const [selectedDay, selectDay] = useSelectedDay(dates.length);
     const [compareList, setCompareList] = useState<string[]>([]);
     const [filters, setFilters] = useState<FilterState>({
+        search: "",
         massif: null,
         minAltitude: null,
-        minScore: null,
     });
     const [showAll, setShowAll] = useState(false);
 
-    const availableDays = stations[0]?.weather.daily.length ?? 7;
-
     const massifs = useMemo(() => {
-        const set = new Set(stations.map((s) => s.station.massif));
-        return Array.from(set).sort();
+        const set = new Set(stations.map((s) => s.massif));
+        return Array.from(set).sort((a, b) => a.localeCompare(b, "fr"));
     }, [stations]);
 
     // Re-trier par score du jour sélectionné + filtrer
     const filtered = useMemo(() => {
+        const search = simplifier(filters.search);
         return stations
             .filter((s) => {
-                if (filters.massif && s.station.massif !== filters.massif) return false;
-                if (filters.minAltitude && s.station.altitudeMax < filters.minAltitude) return false;
-                if (filters.minScore && s.score.total < filters.minScore) return false;
+                if (search && !simplifier(s.name).includes(search)) return false;
+                if (filters.massif && s.massif !== filters.massif) return false;
+                if (filters.minAltitude && s.altitudeMax < filters.minAltitude) return false;
                 return true;
             })
-            .sort((a, b) => {
-                const sa = a.dailyScores[selectedDay]?.score ?? a.score.total;
-                const sb = b.dailyScores[selectedDay]?.score ?? b.score.total;
-                return sb - sa;
-            });
+            .sort(
+                (a, b) =>
+                    Number(a.closed) - Number(b.closed) || b.days[selectedDay].score - a.days[selectedDay].score
+            );
     }, [stations, filters, selectedDay]);
 
     const displayed = showAll ? filtered : filtered.slice(0, 15);
@@ -66,7 +64,7 @@ export function StationList({ stations }: StationListProps) {
     }, []);
 
     const compareStations = useMemo(
-        () => compareList.map((slug) => stations.find((s) => s.station.slug === slug)!).filter(Boolean),
+        () => compareList.map((slug) => stations.find((s) => s.slug === slug)!).filter(Boolean),
         [compareList, stations]
     );
 
@@ -76,17 +74,14 @@ export function StationList({ stations }: StationListProps) {
             <DateSelector
                 selectedDay={selectedDay}
                 onSelectDay={(day) => {
-                    setSelectedDay(day);
+                    selectDay(day);
                     setShowAll(false);
-                    const params = new URLSearchParams(searchParams.toString());
-                    if (day === 0) params.delete("day"); else params.set("day", String(day));
-                    router.replace(`?${params.toString()}`, { scroll: false });
                 }}
-                availableDays={availableDays}
+                dates={dates}
             />
 
             {/* Bandeau recommandation */}
-            <RecommendationBanner stations={stations} selectedDay={selectedDay} />
+            <RecommendationBanner stations={stations} dates={dates} selectedDay={selectedDay} />
 
             {/* Filtres */}
             <Filters massifs={massifs} onFilterChange={onFilterChange} />
@@ -107,11 +102,11 @@ export function StationList({ stations }: StationListProps) {
             <div className="space-y-2.5">
                 {displayed.map((scored, i) => (
                     <StationCard
-                        key={scored.station.id}
+                        key={scored.slug}
                         station={scored}
                         rank={i + 1}
                         dayIndex={selectedDay}
-                        isComparing={compareList.includes(scored.station.slug)}
+                        isComparing={compareList.includes(scored.slug)}
                         canAddToCompare={compareList.length < 3}
                         onCompareToggle={handleCompareToggle}
                     />

@@ -2,10 +2,10 @@ export default function StationNotFound() {
   return (
     <div className="flex flex-col items-center justify-center py-20">
       <span className="text-5xl">🏔️</span>
-      <h2 className="mt-4 text-xl font-bold text-white">
+      <h2 className="mt-4 text-xl font-bold text-slate-900">
         Station introuvable
       </h2>
-      <p className="mt-2 text-sm text-slate-400">
+      <p className="mt-2 text-sm text-slate-600">
         Cette station n&apos;existe pas dans notre référentiel.
       </p>
       <a

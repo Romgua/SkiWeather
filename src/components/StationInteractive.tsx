@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import type { DailyForecast, DailyScore, ScoreBreakdown } from "@/lib/types";
+import { useSelectedDay } from "@/lib/use-selected-day";
 import { getWeatherDescription } from "@/lib/weather-codes";
 
 // ─── Prévisions 7 jours avec sélection ───────────────────────────────────────
@@ -24,25 +24,13 @@ function barColor(val: number) {
     return val >= 70 ? "bg-emerald-500" : val >= 40 ? "bg-amber-400" : "bg-red-400";
 }
 
-// ─── Breakdown journalier ──────────────────────────────────────────────────────
-function DailyBreakdown({ daily, dailyScores, overallScore }: {
-    daily: DailyForecast[];
-    dailyScores: DailyScore[];
-    overallScore: ScoreBreakdown;
-    selectedDay: number;
-}) {
-    // Not used directly — parent handles selectedDay
-    return null;
-}
-
 // ─── Section prévisions ────────────────────────────────────────────────────────
-export function StationInteractive({ daily, dailyScores, overallScore, initialDay = 0 }: {
+export function StationInteractive({ daily, dailyScores, overallScore }: {
     daily: DailyForecast[];
     dailyScores: DailyScore[];
     overallScore: ScoreBreakdown;
-    initialDay?: number;
 }) {
-    const [selected, setSelected] = useState(initialDay);
+    const [selected, setSelected] = useSelectedDay(daily.length);
 
     const day = daily[selected];
     const ds = dailyScores[selected];
@@ -150,7 +138,7 @@ export function StationInteractive({ daily, dailyScores, overallScore, initialDa
                             {[
                                 { label: "Neige", value: day.snowfallCm > 0 ? `${Math.round(day.snowfallCm)} cm` : "Aucune", color: "text-blue-700" },
                                 { label: "Vent max", value: `${Math.round(day.windSpeedMaxKmh)} km/h`, color: day.windSpeedMaxKmh > 60 ? "text-red-600" : day.windSpeedMaxKmh > 40 ? "text-amber-600" : "text-emerald-700" },
-                                { label: "Risque pluie", value: `${Math.round(day.precipitationProbability ?? 0)}%`, color: "text-slate-700" },
+                                { label: "Précipitations", value: `${Math.round(day.precipitationProbability ?? 0)}%`, color: "text-slate-700" },
                                 { label: "Ensoleillement", value: `${Math.round(day.sunshineDurationH ?? 0)}h`, color: "text-amber-600" },
                             ].map(({ label, value, color }) => (
                                 <div key={label} className="rounded-xl bg-white/70 px-3 py-2.5 text-center">
@@ -235,10 +223,10 @@ export function StationInteractive({ daily, dailyScores, overallScore, initialDa
                                 <div key={key}>
                                     <div className="flex items-center justify-between text-xs mb-1.5">
                                         <span className="text-slate-600 font-medium">{emoji} {label} <span className="text-slate-400">({weight})</span></span>
-                                        <span className={`font-bold font-mono ${scoreColor(value)}`}>{value}</span>
+                                        <span className={`font-bold font-mono ${value === null ? "text-slate-400" : scoreColor(value)}`}>{value ?? "non communiqué"}</span>
                                     </div>
                                     <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                                        <div className={`h-full rounded-full transition-all duration-500 ${barColor(value)}`} style={{ width: `${value}%` }} />
+                                        <div className={`h-full rounded-full transition-all duration-500 ${barColor(value ?? 0)}`} style={{ width: `${value ?? 0}%` }} />
                                     </div>
                                 </div>
                             );

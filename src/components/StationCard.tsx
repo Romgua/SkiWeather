@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import type { ScoredStation } from "@/lib/types";
+import type { StationSummary } from "@/lib/types";
 import { TagBadge } from "./TagBadge";
 import { getWeatherDescription } from "@/lib/weather-codes";
 
 interface StationCardProps {
-    station: ScoredStation;
+    station: StationSummary;
     rank: number;
     dayIndex?: number;
     isComparing?: boolean;
@@ -14,7 +14,13 @@ interface StationCardProps {
     onCompareToggle?: (slug: string) => void;
 }
 
-function ScorePill({ score }: { score: number }) {
+function ScorePill({ score, closed }: { score: number; closed: boolean }) {
+    if (closed) return (
+        <div className="shrink-0 h-14 w-14 rounded-2xl bg-slate-200 flex items-center justify-center">
+            <span className="text-[11px] font-semibold text-slate-600">Fermée</span>
+        </div>
+    );
+
     const bg = score >= 70 ? "bg-emerald-500" : score >= 40 ? "bg-amber-400" : "bg-red-400";
     const label = score >= 85 ? "Top !" : score >= 70 ? "Excellent" : score >= 55 ? "Très bon" : score >= 40 ? "Bon" : "Moyen";
     return (
@@ -26,25 +32,19 @@ function ScorePill({ score }: { score: number }) {
 }
 
 export function StationCard({
-    station: scored,
+    station,
     rank,
     dayIndex = 0,
     isComparing = false,
     canAddToCompare = true,
     onCompareToggle,
 }: StationCardProps) {
-    const { station, weather, score, tags, dailyScores } = scored;
-    const daily = weather.daily;
+    const { tags, days, closed } = station;
+    const { score: dayScore, weatherCode, wind, temperature: temp } = days[dayIndex];
+    const snow3j = days.slice(dayIndex, dayIndex + 3).reduce((s, d) => s + d.snowfallCm, 0);
+    const desc = getWeatherDescription(weatherCode);
 
-    const dayData = daily[dayIndex] ?? daily[0];
-    const dayScore = dailyScores[dayIndex]?.score ?? score.total;
-    const snowDay = dayData?.snowfallCm ?? 0;
-    const snow3j = daily.slice(dayIndex, dayIndex + 3).reduce((s, d) => s + (d?.snowfallCm ?? 0), 0);
-    const desc = getWeatherDescription(dayData?.weatherCode ?? 0);
-    const wind = dayData?.windSpeedMaxKmh ?? 0;
-    const temp = Math.round(dayData?.temperatureMaxC ?? 0);
-
-    const borderColor = dayScore >= 70 ? "border-l-emerald-400" : dayScore >= 40 ? "border-l-amber-400" : "border-l-red-300";
+    const borderColor = closed ? "border-l-slate-300" : dayScore >= 70 ? "border-l-emerald-400" : dayScore >= 40 ? "border-l-amber-400" : "border-l-red-300";
 
     return (
         <div className={`card-hover border-l-4 ${borderColor} ${isComparing ? "ring-2 ring-blue-500 ring-offset-1" : ""}`}>
@@ -52,7 +52,7 @@ export function StationCard({
 
                 {/* Score pill */}
                 <Link href={`/station/${station.slug}${dayIndex > 0 ? `?day=${dayIndex}` : ""}`} className="shrink-0">
-                    <ScorePill score={dayScore} />
+                    <ScorePill score={dayScore} closed={closed} />
                 </Link>
 
                 {/* Infos station */}
@@ -61,10 +61,10 @@ export function StationCard({
                         <span className="text-xs font-bold text-slate-300">#{rank}</span>
                         <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate">{station.name}</h3>
                     </div>
-                    <p className="text-xs text-slate-400 truncate">{station.massif} · {station.altitudeMin}–{station.altitudeMax}m · {station.kmPistes}km</p>
-                    {tags.length > 0 && (
+                    <p className="text-xs text-slate-400 truncate">{station.massif} · {station.altitudeMin}–{station.altitudeMax}m{station.kmPistes !== null && ` · ${station.kmPistes}km`}</p>
+                    {!closed && tags.length > 0 && (
                         <div className="flex flex-wrap gap-1 mt-1.5">
-                            {tags.slice(0, 2).map((tag) => <TagBadge key={tag.id} tag={tag} size="sm" />)}
+                            {tags.map((tag) => <TagBadge key={tag.id} tag={tag} size="sm" />)}
                         </div>
                     )}
                 </Link>
@@ -80,7 +80,7 @@ export function StationCard({
                         <span className="text-[9px] text-blue-400">neige 3j</span>
                     </div>
                     <div className={`flex flex-col items-center min-w-[44px] px-2 py-1.5 rounded-xl ${wind > 60 ? "bg-red-50" : wind > 40 ? "bg-amber-50" : "bg-slate-50"}`}>
-                        <span className={`text-sm font-bold ${wind > 60 ? "text-red-600" : wind > 40 ? "text-amber-600" : "text-slate-600"}`}>{Math.round(wind)}<span className="text-[9px]">km/h</span></span>
+                        <span className={`text-sm font-bold ${wind > 60 ? "text-red-600" : wind > 40 ? "text-amber-600" : "text-slate-600"}`}>{wind}<span className="text-[9px]">km/h</span></span>
                         <span className={`text-[9px] ${wind > 60 ? "text-red-400" : wind > 40 ? "text-amber-400" : "text-slate-400"}`}>vent</span>
                     </div>
                 </div>

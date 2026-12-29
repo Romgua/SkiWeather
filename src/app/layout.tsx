@@ -19,7 +19,7 @@ const jetbrains = JetBrains_Mono({
 export const metadata: Metadata = {
     title: "OùSkier — Trouve la meilleure station de ski",
     description:
-        "Découvrez les meilleures conditions de ski en temps réel. Prévisions neige, enneigement, météo et scoring intelligent pour 50+ stations des Alpes et Pyrénées.",
+        "Découvrez les meilleures conditions de ski, mises à jour chaque nuit. Prévisions neige, enneigement, météo et scoring intelligent pour 180 stations des Alpes et Pyrénées.",
     keywords: [
         "où skier",
         "ski",
@@ -34,7 +34,7 @@ export const metadata: Metadata = {
     openGraph: {
         title: "OùSkier — Trouve la meilleure station de ski",
         description:
-            "Les meilleures conditions de ski en temps réel pour 50+ stations.",
+            "Les meilleures conditions de ski pour 180 stations, mises à jour chaque nuit.",
         type: "website",
         locale: "fr_FR",
     },

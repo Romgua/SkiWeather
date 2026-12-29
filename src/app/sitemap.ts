@@ -1,21 +1,21 @@
 import type { MetadataRoute } from "next";
+import { generatedAt } from "@/lib/data-service";
+import { SITE_URL } from "@/lib/site";
 import { stations } from "@/lib/stations";
-
-const BASE_URL = "https://ski-meteo.vercel.app";
 
 export default function sitemap(): MetadataRoute.Sitemap {
     const stationEntries: MetadataRoute.Sitemap = stations.map((station) => ({
-        url: `${BASE_URL}/station/${station.slug}`,
-        lastModified: new Date(),
+        url: `${SITE_URL}/station/${station.slug}`,
+        lastModified: generatedAt,
         changeFrequency: "daily",
         priority: 0.8,
     }));
 
     return [
         {
-            url: BASE_URL,
-            lastModified: new Date(),
-            changeFrequency: "hourly",
+            url: SITE_URL,
+            lastModified: generatedAt,
+            changeFrequency: "daily",
             priority: 1.0,
         },
         ...stationEntries,

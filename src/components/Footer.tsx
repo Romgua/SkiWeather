@@ -7,8 +7,6 @@ export function Footer() {
                         Données :{" "}
                         <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-700 transition-colors">Open-Meteo</a>
                         {" · "}
-                        <a href="https://www.snow-forecast.com" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-700 transition-colors">Snow-Forecast</a>
-                        {" · "}
                         <a href="https://www.skiinfo.fr" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-700 transition-colors">Skiinfo</a>
                     </p>
                     <p className="text-center">Données indicatives — bulletins officiels à consulter</p>

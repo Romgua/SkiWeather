@@ -2,20 +2,21 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { stations } from "@/lib/stations";
 import { getScoredStationBySlug } from "@/lib/data-service";
-import { ScoreBadge } from "@/components/ScoreBadge";
+import { HeroScore } from "@/components/HeroScore";
 import { TagBadge } from "@/components/TagBadge";
 import { StationInteractive } from "@/components/StationInteractive";
+import { hasSnowReport } from "@/lib/scoring";
+import { SITE_URL } from "@/lib/site";
 import { getWeatherDescription } from "@/lib/weather-codes";
 import type { Metadata } from "next";
-import type { SkiinfoData, SnowForecastData } from "@/lib/types";
+import type { SkiinfoData } from "@/lib/types";
 
-export const revalidate = 86400;
+// Une adresse inconnue donne directement une page 404
+export const dynamicParams = false;
 
 export function generateStaticParams() {
     return stations.map((s) => ({ slug: s.slug }));
 }
-
-const BASE_URL = "https://ski-meteo.vercel.app";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
     const { slug } = await params;
@@ -23,8 +24,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     if (!station) return {};
 
     const title = `${station.name} — Conditions ski & météo | OùSkier`;
-    const description = `Prévisions ski ${station.name} (${station.massif}) : enneigement, neige fraîche, météo 7 jours. ${station.altitudeMin}–${station.altitudeMax}m · ${station.kmPistes}km de pistes.`;
-    const url = `${BASE_URL}/station/${slug}`;
+    const description = `Prévisions ski ${station.name} (${station.massif}) : enneigement, neige fraîche, météo 7 jours. ${station.altitudeMin}–${station.altitudeMax}m${station.kmPistes === null ? "" : ` · ${station.kmPistes}km de pistes`}.`;
+    const url = `${SITE_URL}/station/${slug}`;
 
     return {
         title,
@@ -46,37 +47,42 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     };
 }
 
+function formatDate(date: string): string {
+    return new Date(date).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" });
+}
+
 // ─── Enneigement par altitude ──────────────────────────────────────────────────
-function SnowDepthCard({ skiinfo, snowForecast, altMin, altMax }: {
+function SnowDepthCard({ skiinfo, modelCm, altMin, altMax }: {
     skiinfo: SkiinfoData | null;
-    snowForecast: SnowForecastData | null;
+    modelCm: number | null;
     altMin: number;
     altMax: number;
 }) {
-    const top = skiinfo?.snowTop ?? snowForecast?.snowDepthHighCm ?? 0;
-    const mid = skiinfo?.snowMid ?? 0;
-    const base = skiinfo?.snowBase ?? snowForecast?.snowDepthLowCm ?? 0;
-    const quality = skiinfo?.snowQuality ?? null;
-
-    if (top === 0 && base === 0) return (
+    if (!hasSnowReport(skiinfo)) return (
         <div className="rounded-3xl bg-sky-50 border border-sky-100 p-5">
             <h3 className="text-sm font-semibold text-sky-800 uppercase tracking-wider mb-3">❄️ Enneigement</h3>
-            <p className="text-sm text-slate-500">Données en cours de récupération</p>
+            {modelCm === null ? (
+                <p className="text-sm text-slate-500">Hauteur de neige non communiquée</p>
+            ) : (
+                <>
+                    <p className="text-2xl font-bold font-mono text-sky-700">{modelCm} cm</p>
+                    <p className="text-sm text-slate-500 mt-1">Estimation du modèle météo, faute de relevé de la station</p>
+                </>
+            )}
         </div>
     );
 
     const levels = [
-        { label: `Sommet (${altMax}m)`, cm: top },
-        ...(mid > 0 ? [{ label: "Milieu", cm: mid }] : []),
-        { label: `Station (${altMin}m)`, cm: base },
-    ];
+        { label: `Sommet (${altMax}m)`, cm: skiinfo.snowTop },
+        { label: "Milieu", cm: skiinfo.snowMid },
+        { label: `Station (${altMin}m)`, cm: skiinfo.snowBase },
+    ].flatMap(({ label, cm }) => (cm === null ? [] : [{ label, cm }]));
     const maxCm = Math.max(...levels.map(l => l.cm), 1);
 
     return (
         <div className="rounded-3xl bg-sky-50 border border-sky-100 p-5">
             <div className="flex items-center justify-between mb-4">
                 <h3 className="text-sm font-semibold text-sky-800 uppercase tracking-wider">❄️ Enneigement</h3>
-                {quality && <span className="rounded-full bg-sky-200 text-sky-800 text-xs font-bold px-3 py-1">{quality}</span>}
             </div>
             <div className="space-y-3">
                 {levels.map(({ label, cm }) => (
@@ -97,22 +103,23 @@ function SnowDepthCard({ skiinfo, snowForecast, altMin, altMax }: {
 
 // ─── Remontées & pistes ────────────────────────────────────────────────────────
 function LiftsCard({ skiinfo }: { skiinfo: SkiinfoData | null }) {
-    if (!skiinfo || skiinfo.liftsTotal === 0) return (
+    if (!skiinfo || skiinfo.liftsOpen === null || skiinfo.liftsTotal === 0) return (
         <div className="rounded-3xl bg-emerald-50 border border-emerald-100 p-5">
             <h3 className="text-sm font-semibold text-emerald-800 uppercase tracking-wider mb-3">🚡 Remontées & pistes</h3>
-            <p className="text-sm text-slate-500">Données en cours de récupération</p>
+            <p className="text-sm text-slate-500">{skiinfo?.closed ? "Station fermée pour le moment" : "Ouverture non communiquée par la station"}</p>
         </div>
     );
 
+    const isOpen = skiinfo.liftsOpen > 0;
     const liftPct = Math.round((skiinfo.liftsOpen / skiinfo.liftsTotal) * 100);
-    const runPct = skiinfo.runsTotal > 0 ? Math.round((skiinfo.runsOpen / skiinfo.runsTotal) * 100) : 0;
+    const runPct = skiinfo.runsOpen !== null && skiinfo.runsTotal > 0 ? Math.round((skiinfo.runsOpen / skiinfo.runsTotal) * 100) : 0;
 
     return (
         <div className="rounded-3xl bg-emerald-50 border border-emerald-100 p-5">
             <div className="flex items-center justify-between mb-4">
                 <h3 className="text-sm font-semibold text-emerald-800 uppercase tracking-wider">🚡 Remontées & pistes</h3>
-                <span className={`rounded-full text-xs font-bold px-3 py-1 ${skiinfo.isOpen ? "bg-emerald-200 text-emerald-800" : "bg-red-100 text-red-700"}`}>
-                    {skiinfo.isOpen ? "Ouvert" : "Fermé"}
+                <span className={`rounded-full text-xs font-bold px-3 py-1 ${isOpen ? "bg-emerald-200 text-emerald-800" : "bg-red-100 text-red-700"}`}>
+                    {isOpen ? "Ouvert" : "Fermé"}
                 </span>
             </div>
             <div className="space-y-3">
@@ -124,9 +131,9 @@ function LiftsCard({ skiinfo }: { skiinfo: SkiinfoData | null }) {
                     <div className="h-3 bg-emerald-100 rounded-full overflow-hidden">
                         <div className="h-full rounded-full bg-emerald-400" style={{ width: `${liftPct}%` }} />
                     </div>
-                    <p className="text-[10px] text-slate-400 text-right mt-0.5">{liftPct}% ouvertes</p>
+                    <p className="text-[10px] text-slate-400 text-right mt-0.5">{liftPct}% ouvertes ou prévues</p>
                 </div>
-                {skiinfo.runsTotal > 0 && (
+                {skiinfo.runsOpen !== null && skiinfo.runsTotal > 0 && (
                     <div>
                         <div className="flex justify-between text-sm mb-1.5">
                             <span className="text-slate-600 font-medium">Pistes</span>
@@ -135,7 +142,7 @@ function LiftsCard({ skiinfo }: { skiinfo: SkiinfoData | null }) {
                         <div className="h-3 bg-emerald-100 rounded-full overflow-hidden">
                             <div className="h-full rounded-full bg-emerald-500" style={{ width: `${runPct}%` }} />
                         </div>
-                        <p className="text-[10px] text-slate-400 text-right mt-0.5">{runPct}% ouvertes</p>
+                        <p className="text-[10px] text-slate-400 text-right mt-0.5">{runPct}% ouvertes ou prévues</p>
                     </div>
                 )}
             </div>
@@ -168,20 +175,24 @@ function RecentSnowCard({ skiinfo }: { skiinfo: SkiinfoData | null }) {
                     );
                 })}
             </div>
-            <p className="text-[10px] text-slate-400 mt-1.5">{data.length === 3 ? "Neige des 24h, 48h et 72h" : `${data.length} dernières périodes`}</p>
+            <p className="text-[10px] text-slate-400 mt-1.5">Dernières 24h, puis les deux jours précédents</p>
         </div>
     );
 }
 
 // ─── Page principale ───────────────────────────────────────────────────────────
-export default async function StationPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ day?: string }> }) {
-    const [{ slug }, sp] = await Promise.all([params, searchParams]);
-    const initialDay = Math.max(0, parseInt(sp.day ?? "0", 10) || 0);
-    const scored = await getScoredStationBySlug(slug);
+export default async function StationPage({ params }: { params: Promise<{ slug: string }> }) {
+    const { slug } = await params;
+    const scored = getScoredStationBySlug(slug);
     if (!scored) notFound();
 
-    const { station, weather, score, dailyScores, tags, skiinfo, snowForecast } = scored;
+    const { station, weather, score, dailyScores, tags, skiinfo } = scored;
     const daily = weather.daily;
+    const releveLabel = skiinfo?.closed
+        ? "Station fermée pour le moment"
+        : skiinfo
+            ? `Relevé de la station du ${formatDate(skiinfo.updatedAt)}`
+            : "Aucun relevé récent de la station";
 
     const snow3j = daily.slice(0, 3).reduce((s, d) => s + d.snowfallCm, 0);
     const snow7j = daily.reduce((s, d) => s + d.snowfallCm, 0);
@@ -211,12 +222,12 @@ export default async function StationPage({ params, searchParams }: { params: Pr
 
                     <div className="flex flex-col sm:flex-row sm:items-start gap-6">
                         <div className="shrink-0 bg-white/20 backdrop-blur-md rounded-3xl p-4 shadow-sm">
-                            <ScoreBadge score={dailyScores[initialDay]?.score ?? score.total} size="lg" showLabel onDark />
+                            <HeroScore dailyScores={dailyScores} />
                         </div>
                         <div className="flex-1">
                             <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-1">{station.name}</h1>
                             <p className="text-white/70 text-sm mb-4">
-                                {station.massif} · {station.region} · {station.altitudeMin}–{station.altitudeMax}m · {station.kmPistes}km
+                                {station.massif} · {station.region} · {station.altitudeMin}–{station.altitudeMax}m{station.kmPistes !== null && ` · ${station.kmPistes}km`}
                             </p>
                             {tags.length > 0 && (
                                 <div className="flex flex-wrap gap-1.5 mb-4">
@@ -248,17 +259,17 @@ export default async function StationPage({ params, searchParams }: { params: Pr
                 <div>
                     <div className="flex items-center gap-2 mb-3">
                         <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-wider">Conditions actuelles</h2>
-                        <span className="rounded-full bg-slate-100 text-slate-500 text-[10px] font-medium px-2 py-0.5">Ne change pas avec la date — données en temps réel</span>
+                        <span className="rounded-full bg-slate-100 text-slate-500 text-[10px] font-medium px-2 py-0.5">{releveLabel}</span>
                     </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <SnowDepthCard skiinfo={skiinfo} snowForecast={snowForecast} altMin={station.altitudeMin} altMax={station.altitudeMax} />
+                    <SnowDepthCard skiinfo={skiinfo} modelCm={weather.modelSnowDepthCm} altMin={station.altitudeMin} altMax={station.altitudeMax} />
                     <LiftsCard skiinfo={skiinfo} />
                     <RecentSnowCard skiinfo={skiinfo} />
                 </div>
                 </div>
 
                 {/* Prévisions interactives + score mis à jour */}
-                <StationInteractive daily={daily} dailyScores={dailyScores} overallScore={score} initialDay={initialDay} />
+                <StationInteractive daily={daily} dailyScores={dailyScores} overallScore={score} />
 
                 <div className="text-center pt-2">
                     <Link href="/" className="inline-flex items-center gap-2 rounded-xl px-6 py-3 text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all">

@@ -45,14 +45,13 @@ export interface Station {
   region: string;
   lat: number;
   lon: number;
-  altitudeVillage: number;
   altitudeMin: number;
   altitudeMax: number;
-  kmPistes: number;
+  // null : longueur inconnue
+  kmPistes: number | null;
   openMeteoElevation: number;
-  snowForecastSlug: string | null;
-  skiinfoSlug: string | null;
-  skiinfoRegion: string | null;
+  skiinfoSlug: string;
+  skiinfoRegion: string;
 }
 
 export interface DailyForecast {
@@ -70,9 +69,10 @@ export interface DailyForecast {
 
 export interface StationWeather {
   stationId: string;
-  fetchedAt: string;
   daily: DailyForecast[];
   elevation: number;
+  // Hauteur de neige estimée par le modèle météo
+  modelSnowDepthCm: number | null;
 }
 
 export type WeatherCategory =
@@ -95,7 +95,8 @@ export interface ScoreBreakdown {
   snowpack: number;
   weather: number;
   wind: number;
-  opening: number;
+  // null : ouverture inconnue
+  opening: number | null;
 }
 
 export interface DailyScore {
@@ -120,51 +121,49 @@ export interface ScoredStation {
   score: ScoreBreakdown;
   dailyScores: DailyScore[];
   tags: StationTag[];
-  snowForecast: SnowForecastData | null;
   skiinfo: SkiinfoData | null;
 }
 
-export interface FilterOptions {
-  massif: string | null;
-  region: string | null;
-  minAltitude: number | null;
-  minScore: number | null;
+// Version légère d'une station, pour le classement
+export interface StationSummary {
+  slug: string;
+  name: string;
+  massif: string;
+  altitudeMin: number;
+  altitudeMax: number;
+  kmPistes: number | null;
+  closed: boolean;
+  tags: StationTag[];
+  days: {
+    score: number;
+    weatherCode: number;
+    temperature: number;
+    snowfallCm: number;
+    wind: number;
+  }[];
 }
 
-export interface SnowForecastData {
-    snowDepthHighCm: number;
-    snowDepthLowCm: number;
-    freshSnow3dCm: number;
-    freshSnow7dCm: number;
-    scrapedAt: string; // ISO date
-}
-
+// Relevé publié par la station. null : valeur non communiquée
 export interface SkiinfoData {
     stationId: string;
-    // Enneigement
-    snowBase: number;       // cm en bas
-    snowMid: number;        // cm moyenne montagne
-    snowTop: number;        // cm en haut
-    snowQuality: string;    // "Poudreuse", "Damée", etc.
-    // Neige fraîche (historique récent)
-    recentSnowDays: number[];  // derniers jours (le plus ancien en premier)
-    recentSnowTotal: number;   // somme
-    // Prévisions neige
-    forecastSnowDays: number[]; // prochains jours
-    forecastSnowTotal: number;
-    // Remontées & pistes
-    liftsOpen: number;
+    updatedAt: string;
+    closed: boolean;
+    // Hauteurs de neige en cm
+    snowBase: number | null;
+    snowMid: number | null;
+    snowTop: number | null;
+    // Neige tombée hier, avant-hier et le jour d'avant
+    recentSnowDays: number[];
+    recentSnowTotal: number;
+    liftsOpen: number | null;
     liftsTotal: number;
-    runsOpen: number;
+    runsOpen: number | null;
     runsTotal: number;
-    // Statut
-    isOpen: boolean;
-    // Méta
-    scrapedAt: string;
 }
 
-export interface ScrapedStationData {
-    stationId: string;
-    snowForecast: SnowForecastData | null;
-    skiinfo: SkiinfoData | null;
+// Contenu de public/data/stations.json
+export interface StationsData {
+    generatedAt: string;
+    weather: StationWeather[];
+    skiinfo: SkiinfoData[];
 }

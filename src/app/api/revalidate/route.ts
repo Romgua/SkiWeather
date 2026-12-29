@@ -1,32 +1,23 @@
-import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
-import { stations } from "@/lib/stations";
 
-// Appelé par le cron Vercel — Vercel injecte Authorization: Bearer <CRON_SECRET>
-// Peut aussi être appelé manuellement avec ?secret=<CRON_SECRET>
+export const dynamic = "force-dynamic";
+
+// Appelé chaque nuit par le cron Vercel : lance une nouvelle construction du site
 export async function GET(request: NextRequest) {
-    const cronSecret = process.env.CRON_SECRET;
+    const { CRON_SECRET, DEPLOY_HOOK_URL } = process.env;
 
-    const authHeader = request.headers.get("authorization");
-    const querySecret = request.nextUrl.searchParams.get("secret");
-
-    const isAuthorized =
-        (cronSecret && authHeader === `Bearer ${cronSecret}`) ||
-        (cronSecret && querySecret === cronSecret);
-
-    if (!isAuthorized) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!CRON_SECRET || request.headers.get("authorization") !== `Bearer ${CRON_SECRET}`) {
+        return NextResponse.json({ error: "Accès refusé" }, { status: 401 });
+    }
+    if (!DEPLOY_HOOK_URL) {
+        console.error("[cron] La variable DEPLOY_HOOK_URL est absente");
+        return NextResponse.json({ error: "DEPLOY_HOOK_URL absente" }, { status: 500 });
     }
 
-    revalidatePath("/");
-    revalidatePath("/comparer");
-    for (const station of stations) {
-        revalidatePath(`/station/${station.slug}`);
+    const reponse = await fetch(DEPLOY_HOOK_URL, { method: "POST" });
+    if (!reponse.ok) {
+        console.error(`[cron] Le déploiement a échoué : ${reponse.status}`);
+        return NextResponse.json({ error: "Déploiement refusé" }, { status: 502 });
     }
-
-    return NextResponse.json({
-        revalidated: true,
-        paths: 2 + stations.length,
-        timestamp: new Date().toISOString(),
-    });
+    return NextResponse.json({ deploiement: "lancé" });
 }

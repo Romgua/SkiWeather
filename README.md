@@ -1,10 +1,10 @@
 # OùSkier
 
-Application web de classement et de prévisions des stations de ski françaises. Agrège les données météo, l'enneigement et l'état des remontées mécaniques pour produire un score global (0–100) par station, mis à jour 4 fois par jour.
+Application web de classement et de prévisions des stations de ski françaises. Agrège les données météo, l'enneigement et l'état des remontées mécaniques pour produire un score global (0–100) par station, mis à jour chaque nuit.
 
 ## Fonctionnalités
 
-- **Classement en temps réel** de 50+ stations françaises par score de conditions
+- **Classement** de 181 stations françaises par score de conditions
 - **Sélection de date** : re-classe les stations par les conditions prévues sur les 7 prochains jours
 - **Comparaison** : vue côte à côte de jusqu'à 3 stations
 - **Page de station** : score détaillé, prévisions 7 jours, enneigement, remontées ouvertes, neige récente
@@ -16,19 +16,18 @@ Application web de classement et de prévisions des stations de ski françaises.
 
 | Couche | Technologie |
 |--------|-------------|
-| Framework | Next.js 16 (App Router, ISR) |
+| Framework | Next.js 16 (App Router, pages statiques) |
 | Langage | TypeScript 5 |
 | CSS | Tailwind CSS 3 |
-| Scraping | Axios + Cheerio |
+| Collecte | Script TypeScript lancé avant la construction |
 | Déploiement | Vercel (Hobby) |
 
 ## Sources de données
 
 | Source | Données | Méthode |
 |--------|---------|---------|
-| [Open-Meteo](https://open-meteo.com) | Météo 7 jours à l'altitude de la station | API REST (gratuite, sans clé) |
-| [snow-forecast.com](https://www.snow-forecast.com) | Hauteur de neige, cumuls prévus | Scraping Cheerio |
-| [skiinfo.fr](https://www.skiinfo.fr) | Remontées ouvertes, neige récente, qualité | Scraping `__NEXT_DATA__` JSON |
+| [Open-Meteo](https://open-meteo.com) | Météo 7 jours et hauteur de neige estimée | API REST, une requête pour toutes les stations |
+| [skiinfo.fr](https://www.skiinfo.fr) | Hauteur de neige, neige récente, remontées et pistes | Lecture de 6 pages régionales |
 
 ## Algorithme de scoring
 
@@ -38,56 +37,51 @@ Le score (0–100) combine 5 critères pondérés :
 |---------|-------|-------------|
 | Météo | 30% | Qualité des 3 meilleures journées (ciel + température idéale) |
 | Enneigement frais | 25% | Cumul de neige sur 3 jours |
-| Manteau neigeux | 25% | Hauteur de neige au sommet et en bas |
-| Remontées | 10% | % de remontées ouvertes (skiinfo.fr) |
+| Manteau neigeux | 25% | Relevé de la station, sinon estimation du modèle météo |
+| Remontées | 10% | % de remontées ouvertes, ignoré si inconnu |
 | Vent | 10% | Vitesse de vent sur les meilleures journées |
 
-## Stations couvertes (50+)
+## Stations couvertes (181)
 
-- **Alpes du Nord** : Val Thorens, Tignes, Val d'Isère, Les Arcs, La Plagne, Courchevel, Méribel, Les Menuires, Avoriaz, Chamonix, Flaine...
-- **Alpes du Sud** : Serre Chevalier, Alpe d'Huez, Les 2 Alpes, Montgenèvre, Vars, Isola 2000, Auron...
+- **Alpes du Nord** : Val Thorens, Tignes, Val d'Isère, Les Arcs, La Plagne, Courchevel, Méribel, Les Menuires, Avoriaz, Chamonix, Flaine, Chamrousse, Les 7 Laux, Les Saisies, Valmorel, Val Cenis...
+- **Alpes du Sud** : Serre Chevalier, Alpe d'Huez, Les 2 Alpes, Montgenèvre, Vars, Isola 2000, Auron, Les Orres, Puy-Saint-Vincent...
 - **Pyrénées** : Grand Tourmalet, Saint-Lary, Cauterets, Font-Romeu, Les Angles, Peyragudes...
-- **Massif Central / Jura / Vosges** : Super Besse, Le Mont-Dore, Le Lioran, Métabief, La Bresse
+- **Massif Central / Jura / Vosges** : Super Besse, Le Mont-Dore, Le Lioran, Métabief, Les Rousses, La Bresse, Gérardmer...
 
 ## Architecture
 
 ```
+scripts/
+├── collecte.ts                     # Prépare public/data/stations.json
+└── collecte.test.ts                # Tests de la lecture de skiinfo
 src/
 ├── app/
-│   ├── page.tsx                    # Classement homepage
+│   ├── page.tsx                    # Classement
 │   ├── comparer/page.tsx           # Comparaison de stations
 │   ├── station/[slug]/page.tsx     # Détail d'une station
-│   ├── api/revalidate/route.ts     # Endpoint cron ISR
-│   ├── sitemap.ts                  # Sitemap dynamique
-│   └── robots.ts                   # Robots.txt dynamique
-├── components/
-│   ├── StationList.tsx             # Leaderboard avec filtres
-│   ├── StationCard.tsx             # Carte station dans le classement
-│   ├── DateSelector.tsx            # Sélecteur de date 7 jours
-│   ├── Filters.tsx                 # Filtres massif / altitude / score
-│   ├── CompareBar.tsx              # Barre flottante de comparaison
-│   ├── CompareClient.tsx           # Vue comparaison côte à côte
-│   ├── ScoreBadge.tsx              # Badge score circulaire
-│   ├── ScoreBreakdown.tsx          # Détail des composantes du score
-│   ├── DailyForecast.tsx           # Carte prévision journalière
-│   ├── SnowChart.tsx               # Graphe neige récente
-│   └── TagBadge.tsx                # Badge tag emoji
+│   ├── api/revalidate/route.ts     # Cron de nuit
+│   ├── sitemap.ts
+│   └── robots.ts
+├── components/                     # Éléments d'affichage
 └── lib/
-    ├── data-service.ts             # Orchestrateur principal des données
-    ├── stations.ts                 # Définition des 50 stations
-    ├── scoring.ts                  # Algorithme de scoring
+    ├── data-service.ts             # Lit les données et calcule les scores
+    ├── skiinfo.ts                  # Lecture de skiinfo.fr
     ├── weather.ts                  # Client Open-Meteo
-    ├── types.ts                    # Interfaces TypeScript
-    └── scraping/
-        ├── snow-forecast.ts        # Scraper snow-forecast.com
-        └── skiinfo.ts              # Scraper skiinfo.fr
+    ├── scoring.ts                  # Calcul du score
+    ├── stations.ts                 # Liste des stations
+    ├── use-selected-day.ts         # Jour choisi dans l'adresse
+    └── types.ts
 ```
 
-## Stratégie de cache
+## Mise à jour de nuit
 
-- **Pages statiques (ISR)** : générées au build, revalidées toutes les 24h ou à la demande
-- **Cache mémoire scraping** : TTL 3h pour éviter de surcharger les sources
-- **Cron Vercel** : appelle `/api/revalidate` à 4h, 10h, 16h, 22h UTC — régénère toutes les pages
+1. Entre 3h et 4h UTC (4h à 5h en hiver à Paris, 5h à 6h en été), le cron Vercel appelle `/api/revalidate`.
+2. Cette route appelle le Deploy Hook, qui lance une nouvelle construction du site.
+3. `npm run build` collecte les données, puis génère toutes les pages.
+4. Le nouveau site remplace l'ancien quand tout est prêt : les visiteurs n'attendent jamais.
+
+Si la météo est indisponible, la construction échoue et l'ancien site reste en ligne.
+Si skiinfo est indisponible, les relevés de moins de 7 jours sont gardés.
 
 ## Installation locale
 
@@ -115,20 +109,23 @@ L'application est disponible sur `http://localhost:3000`.
 
 | Variable | Description | Génération |
 |----------|-------------|------------|
-| `CRON_SECRET` | Secret pour sécuriser l'endpoint `/api/revalidate` | `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `CRON_SECRET` | Protège la route `/api/revalidate` | `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `DEPLOY_HOOK_URL` | Adresse qui lance une nouvelle construction | Vercel : `Settings > Git > Deploy Hooks`, branche `main` |
 
 ## Déploiement sur Vercel
 
 1. Connecter le repo GitHub sur [vercel.com](https://vercel.com)
-2. Ajouter `CRON_SECRET` dans `Settings > Environment Variables`
-3. Déployer — le cron se configure automatiquement via `vercel.json`
+2. Créer un Deploy Hook sur la branche `main` dans `Settings > Git`
+3. Ajouter `CRON_SECRET` et `DEPLOY_HOOK_URL` dans `Settings > Environment Variables`
+4. Déployer : le cron se configure automatiquement avec `vercel.json`
 
 ## Commandes
 
 ```bash
 npm run dev        # Serveur de développement
-npm run build      # Build de production
+npm run donnees    # Collecte des données (ajouter "-- --forcer" pour tout redemander)
+npm run build      # Collecte puis build de production
 npm run start      # Serveur de production
-npm run lint       # Lint ESLint
+npm run test       # Tests
 npm run type-check # Vérification TypeScript
 ```

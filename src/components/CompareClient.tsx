@@ -36,7 +36,6 @@ function scoreBg(s: number) {
 
 export function CompareClient({ stations }: CompareClientProps) {
     const [selectedDay, setSelectedDay] = useState(0);
-    const availableDays = stations[0]?.weather.daily.length ?? 7;
 
     return (
         <div className="space-y-6">
@@ -44,7 +43,7 @@ export function CompareClient({ stations }: CompareClientProps) {
             <DateSelector
                 selectedDay={selectedDay}
                 onSelectDay={setSelectedDay}
-                availableDays={availableDays}
+                dates={stations[0].weather.daily.map((d) => d.date)}
             />
 
             {/* Grille de comparaison */}
@@ -79,7 +78,7 @@ export function CompareClient({ stations }: CompareClientProps) {
                                 {/* Nom + infos */}
                                 <div className="text-center">
                                     <h2 className="text-base font-bold text-slate-900">{s.station.name}</h2>
-                                    <p className="text-xs text-slate-400">{s.station.massif} · {s.station.altitudeMin}–{s.station.altitudeMax}m · {s.station.kmPistes}km</p>
+                                    <p className="text-xs text-slate-400">{s.station.massif} · {s.station.altitudeMin}–{s.station.altitudeMax}m{s.station.kmPistes !== null && ` · ${s.station.kmPistes}km`}</p>
                                     {s.tags.length > 0 && (
                                         <div className="flex flex-wrap justify-center gap-1 mt-1.5">
                                             {s.tags.slice(0, 2).map(tag => <TagBadge key={tag.id} tag={tag} size="sm" />)}
@@ -120,10 +119,10 @@ export function CompareClient({ stations }: CompareClientProps) {
                                             <div key={key}>
                                                 <div className="flex justify-between text-[11px] mb-1">
                                                     <span className="text-slate-500">{emoji} {label}{!daily && <span className="text-slate-300 ml-1">(global)</span>}</span>
-                                                    <span className={`font-bold font-mono ${scoreColor(value)}`}>{value}</span>
+                                                    <span className={`font-bold font-mono ${value === null ? "text-slate-400" : scoreColor(value)}`}>{value ?? "n.c."}</span>
                                                 </div>
                                                 <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                                                    <div className={`h-full rounded-full ${BAR_COLORS[key]}`} style={{ width: `${value}%` }} />
+                                                    <div className={`h-full rounded-full ${BAR_COLORS[key]}`} style={{ width: `${value ?? 0}%` }} />
                                                 </div>
                                             </div>
                                         );

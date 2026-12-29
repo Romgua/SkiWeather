@@ -4,8 +4,6 @@ import { getScoredStations } from "@/lib/data-service";
 import { CompareClient } from "@/components/CompareClient";
 import type { ScoredStation } from "@/lib/types";
 
-export const revalidate = 86400;
-
 interface ComparerPageProps {
     searchParams: Promise<{ s?: string }>;
 }
@@ -16,7 +14,7 @@ export default async function ComparerPage({ searchParams }: ComparerPageProps) 
 
     if (slugs.length < 2) redirect("/");
 
-    const allStations = await getScoredStations();
+    const allStations = getScoredStations();
     const selected = slugs
         .map((slug) => allStations.find((s) => s.station.slug === slug))
         .filter((s): s is ScoredStation => !!s);
