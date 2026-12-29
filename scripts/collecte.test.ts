@@ -76,10 +76,10 @@ test("chaque station est unique et bien placée", () => {
     }
 });
 
-test("la collecte de 10h a lieu même si celle de nuit est passée tard", () => {
+test("la collecte de 11h a lieu même si celle de nuit est passée tard", () => {
     const nuit = "2026-12-30T04:00:00Z";
     assert.equal(encoreValide(nuit, new Date("2026-12-30T05:00:00Z")), true);
-    assert.equal(encoreValide(nuit, new Date("2026-12-30T09:00:00Z")), false);
+    assert.equal(encoreValide(nuit, new Date("2026-12-30T10:00:00Z")), false);
 });
 
 test("un nouveau jour impose une nouvelle collecte", () => {

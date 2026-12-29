@@ -1,4 +1,4 @@
-// Doit rester plus court que l'écart entre les deux collectes du jour (nuit et 10h)
+// Doit rester plus court que l'écart entre les deux collectes du jour (nuit et 11h)
 const HEURES_VALIDES = 4;
 
 function jourParis(date: Date): string {

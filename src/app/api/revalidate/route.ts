@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-// Appelé la nuit et vers 10h par le cron Vercel : lance une nouvelle construction du site
+// Appelé la nuit et vers 11h par le cron Vercel : lance une nouvelle construction du site
 export async function GET(request: NextRequest) {
     const { CRON_SECRET, DEPLOY_HOOK_URL } = process.env;
 

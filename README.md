@@ -1,6 +1,6 @@
 # OùSkier
 
-Application web de classement et de prévisions des stations de ski françaises. Agrège les données météo, l'enneigement et l'état des remontées mécaniques pour produire un score global (0–100) par station, mis à jour chaque nuit et vers 10h.
+Application web de classement et de prévisions des stations de ski françaises. Agrège les données météo, l'enneigement et l'état des remontées mécaniques pour produire un score global (0–100) par station, mis à jour chaque nuit et vers 11h.
 
 ## Fonctionnalités
 
@@ -79,7 +79,7 @@ src/
 Deux crons Vercel, une heure plus tard en été :
 
 - **Entre 4h et 5h** : météo et neige du jour.
-- **Entre 10h et 11h** : remontées ouvertes, car beaucoup de compteurs sont à zéro la nuit.
+- **Entre 11h et 12h** : remontées ouvertes, car beaucoup de compteurs sont à zéro la nuit.
 
 1. Le cron appelle `/api/revalidate`.
 2. Cette route appelle le Deploy Hook, qui lance une nouvelle construction du site.
