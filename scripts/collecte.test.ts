@@ -76,10 +76,15 @@ test("chaque station est unique et bien placée", () => {
     }
 });
 
-test("la collecte de 11h a lieu même si celle de nuit est passée tard", () => {
-    const nuit = "2026-12-30T04:00:00Z";
-    assert.equal(encoreValide(nuit, new Date("2026-12-30T05:00:00Z")), true);
-    assert.equal(encoreValide(nuit, new Date("2026-12-30T10:00:00Z")), false);
+test("une collecte prévue a toujours lieu, même après un envoi de code récent", () => {
+    // Code envoyé à 0h31, puis cron à 4h05 (heure de Paris)
+    assert.equal(encoreValide("2026-12-29T23:31:00Z", new Date("2026-12-30T03:05:00Z")), false);
+    // Collecte de nuit à 4h59, puis cron à 11h
+    assert.equal(encoreValide("2026-12-30T03:59:00Z", new Date("2026-12-30T10:00:00Z")), false);
+});
+
+test("un envoi de code entre deux collectes réutilise les données", () => {
+    assert.equal(encoreValide("2026-12-30T03:20:00Z", new Date("2026-12-30T08:00:00Z")), true);
 });
 
 test("un nouveau jour impose une nouvelle collecte", () => {
